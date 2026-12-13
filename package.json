@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "three": "0.180.0",
+    "three-mesh-bvh": "0.9.2",
+    "esbuild": "0.25.10",
+    "lucide": "0.544.0"
+  },
+  "scripts": {
+    "build": "esbuild src/app.js src/trace.js --loader:.glsl=text --loader:.wasm=binary --bundle --format=iife --minify --outdir=dist"
+  }
+}
