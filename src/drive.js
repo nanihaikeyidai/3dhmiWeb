@@ -154,7 +154,7 @@ export function drive(scene,s){
  if(route.textContent!==label)route.textContent=label
  if(lane.textContent!==sub)lane.textContent=sub
  }
- let speedEl=document.querySelector('#speed');if(speedEl)speedEl.textContent=speed
+ let speedEl=document.querySelector('#speed');if(speedEl&&speedEl.textContent!==String(speed))speedEl.textContent=speed
  }
  function hud(c,cam){
  let W=innerWidth,H=innerHeight,ui=clamp(Math.min(W/1380,H/850),.87,2)

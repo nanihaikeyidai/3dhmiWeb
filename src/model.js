@@ -161,7 +161,7 @@ export function makeCar(parent,compact=false){
  let c=(x,v)=>canopy(x,v,s)
  let strips=[[0,.115,black],[.115,.815,glass],[.815,.9,black],[.9,1,paint]]
  for(let [l,h,m] of strips)panel(G,m,56,16,(u,v)=>c(mix(start,end,u),mix(l,h,v)))
- for(let t of [.09,.883])line(G,chrome,.005,35,u=>c(mix(start,end,u),t))
+ for(let t of [.09,.883])line(G,chrome,.0055,56,u=>{const p=c(mix(start,end,u),t);p[2]+=.004*s;return p},low?6:12)
  for(let [l,h] of [[-1.125,-.932],[.096,.217],[1.247,1.326],[1.58,1.99]]){
  let A=Math.max(l,start),B=Math.min(h,end);if(A>=B)continue
  panel(G,l>1.5||l<0?paint:black,8,18,(u,v)=>{let p=c(mix(A,B,u),v);p[2]+=.006*s;return p})
@@ -172,14 +172,14 @@ export function makeCar(parent,compact=false){
  for(let x of wheelX)for(let dir of [1,-1]){
  panel(shell,trim,9,3,(u,v)=>[x+dir*(.392+u*.096),.155+.22*v,s*(.858+.022*v)])
  }
- for(let m of [black,chrome])line(shell,m,m==black?.037:.007,32,u=>[mix(-1.105,1.084,u),m==black?.166:.19,s*(.907+.032*Math.cos(pi*u*2)+(m===chrome?.023:0))])
+ for(let m of [black,chrome])line(shell,m,m==black?.037:.007,48,u=>[mix(-1.105,1.084,u),m==black?.166:.19,s*(.907+.032*Math.cos(pi*u*2)+(m===chrome?.033:0))],low?6:12)
  }
  box(shell,trim,-1.109,.875,0,.09,.105,1.68,.045)
  panel(shell,black,4,45,(u,v)=>{let x=mix(-1.151,-1.045,u);return [x,.938+.028*u-.013*(2*v-1)**2,(2*v-1)*.842]})
  for(let [a,b,g] of [[-2.45,-1.125,shell],[1.99,2.43,lid]])panel(g,paint,90,108,(u,v)=>cap(mix(a,b,u),2*v-1))
  for(let s of [-1,1])line(shell,seam,.0023,76,u=>cap(mix(-2.45,-1.125,u),s*(.62+.355*u)))
- for(let [a,b,m,g] of [[-1.125,-.22,glass,shell],[-.22,-.162,black,shell],[-.162,1.167,glass,shell],[1.17,1.99,glass,lid]])panel(g,m,65,53,(u,v)=>crown(mix(a,b,u),2*v-1))
- for(let s of [-1,1])line(shell,black,.014,56,u=>crown(mix(-1.125,1.99,u),s))
+ for(let [a,b,m,g] of [[-1.125,-.22,glass,shell],[-.22,-.162,black,shell],[-.162,1.167,glass,shell],[1.167,1.99,glass,lid]])panel(g,m,65,53,(u,v)=>crown(mix(a,b,u),2*v-1))
+ for(let s of [-1,1])line(shell,black,.014,96,u=>{const p=crown(mix(-1.125,1.99,u),s);p[1]+=.004;return p},low?6:12)
  for(let e of [-1,1]){
  let X=e<0?-2.45:2.43, g=e<0?shell:lid
  function face(z,t,offset=0){
@@ -273,6 +273,11 @@ export function makeCar(parent,compact=false){
 }
 export const monitor=mat('#0b1521','display')
 const stitch=mat('#daae7d'),leather=mat('#25272b'),brushed=mat('#a8afb5','metal'),dark=mat('#0a0d12'),perforated=mat('#884227')
+leather.userData.surface='hide'
+tan.userData.surface='hide'
+brushed.userData.surface='satin'
+const seatInsert=mat('#ab6039')
+seatInsert.userData.surface='vented'
 function seamLine(g,fn,n=60){
  for(let i=0;i<n;i++)line(g,stitch,.00065,2,t=>fn((i+t*.56)/n),3)
 }
@@ -284,7 +289,14 @@ function seat(g,x,z){
  box(frame,leather,.058,.751,0,.148,.649,.487,.072).rotation.z=-.18
  // Continuously contoured centre cushion and side bolsters.
  const back=(u,v)=>[-.058+.109*v-.015*Math.sin(v*pi)-.016*Math.cos(pi*u)-.004*Math.cos(v*14*pi),.493+v*.536,.177*u*(.87+.13*Math.sin(v*pi))]
- panel(frame,tan,22,58,(u,v)=>back(u*2-1,v))
+ panel(frame,seatInsert,22,58,(u,v)=>back(u*2-1,v))
+ if(!low){
+  panel(frame,seatInsert,30,32,(u,v)=>{
+   const across=2*v-1
+   const dome=Math.sin(Math.PI*u)*(1-across*across)
+   return [-.386+.458*u,.515+.018*dome+.007*across*across-.002*Math.cos(10*Math.PI*u)*dome,.157*across]
+  })
+ }
  for(let e of [-1,1]){
  panel(frame,tan,18,28,(u,v)=>{
  let h=.461+.591*v,b=.064*Math.sin(pi*v)**.56,angle=u*pi
@@ -322,6 +334,12 @@ function makeInside(g){
  for(let j=0;j<19;j++)box(g,rim,-.511+j*.011,.687,0,.003,.003,.259)
  for(let [r,H,y,m] of [[.064,.008,.683,chrome],[.058,.033,.697,black],[.055,.003,.714,brushed],[.048,.004,.719,black]]){
  mesh(g,new T.CylinderGeometry(r,r,H,64),m,-.246,y,.031)}
+ if(!low){
+  panel(g,brushed,240,3,(u,v)=>{
+   const angle=2*pi*u, radius=.058+.0014*Math.cos(80*angle+v*2)
+   return [-.246+radius*Math.cos(angle),.685+v*.023,.031+radius*Math.sin(angle)]
+  })
+ }
  for(let s of [-1,1])for(let i=0;i<4;i++)box(g,i===0?aqua:rim,-.27+.027*i,.681,s*.112,.02,.004,.026,.002)
  box(g,leather,.093,.661,0,.428,.114,.312,.05)
  for(let e of [-1,1])seamLine(g,u=>[-.062+u*.288,.718,e*.095],28)

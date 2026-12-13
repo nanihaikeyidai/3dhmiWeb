@@ -116,3 +116,7 @@ button[aria-checked=true]{background:#289bd9}[aria-checked=true]:before{left:20p
 @media(min-width:2200px){.navinfo{zoom:1.67}}
 @media(max-width:950px),(max-height:620px){#info{display:none}.drivebar button{padding:0 8px}.drivebar u{margin:0 3px}}
 @media(max-width:480px){.drivebar button{font-size:12px;padding:0 5px}.drivebar{gap:2px}}
+
+body[data-page="sr"] :is(.round,.line,nav,#pop,#toast,#info){backdrop-filter:none;background-color:#132338e8}
+
+.climate-sheet{background:#102338ed;border:1px solid #70889a77;border-radius:18px;padding:10px 14px;color:white}.climate-readout{display:flex;gap:14px;align-items:center;text-align:left;margin:0 8px 5px}.climate-readout strong{font-size:32px}.climate-readout small{color:#bad5df}.climate-sheet .line{backdrop-filter:none;background:transparent;border:0}

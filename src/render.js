@@ -37,10 +37,31 @@ void main(){
  radiance=texture2D(atlas,vec2(u,v)).rgb*255.;
  }
  float transparency=category==2&&mirrorPass<.5?.82+.15*pow(1.-abs(dot(normalize(wnormal),normalize(viewer-wpos))),3.):1.;
+ #if SURFACE > 0
+ vec3 n=normalize(wnormal);
+ vec2 uv=abs(n.y)>0.65?wpos.xz:abs(n.x)>0.65?wpos.zy:wpos.xy;
+ vec2 cell=uv*350.;
+ float fade=1.-smoothstep(.20,1.,max(fwidth(cell.x),fwidth(cell.y)));
+ vec3 viewDir=normalize(viewer-wpos);
+ float rimLight=pow(1.-clamp(abs(dot(viewDir,n)),0.,1.),3.);
+ #if SURFACE == 3
+ float brushing=sin(cell.y*4.+1.2*sin(cell.x*.12));
+ radiance=radiance*.89+vec3(11.,12.,13.)*(.45+rimLight)+brushing*3.*fade;
+ #else
+ float relief=sin(cell.x*4.+1.6*sin(cell.y*2.))*sin(cell.y*3.+.9*sin(cell.x));
+ radiance=radiance*(1.+.12*relief*fade)+vec3(11.,10.,9.)*rimLight;
+ #if SURFACE == 2
+ vec2 hole=fract(cell*.88+vec2(.5*mod(floor(cell.y*.88),2.),0.))-.5;
+ radiance*=1.-.50*fade*(1.-smoothstep(.08,.20,length(hole)));
+ #endif
+ #endif
+ #endif
  gl_FragColor=vec4(radiance/255.,transparency);
 }`
 function hardware(canvas,context,reflection){
  const gl=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,powerPreference:'high-performance'})
+ const debug=context.getExtension('WEBGL_debug_renderer_info')
+ const gpu=debug?context.getParameter(debug.UNMASKED_RENDERER_WEBGL):'浏览器未提供'
  const materials=new Map()
  let atlas,signature
  function render(scene,cam,s,w,h,mirror){
@@ -55,7 +76,7 @@ function hardware(canvas,context,reflection){
  if(!base.isShaderMaterial){
  let shader=materials.get(base)
  if(!shader){
- shader=new T.ShaderMaterial({transparent:base.userData.finish==="glass",side:T.DoubleSide,vertexShader:vs,fragmentShader:fs,uniforms:{atlas:{value:atlas},pigment:{value:new T.Vector3()},category:{value:kind(base.userData.finish)},polish:{value:1},daylight:{value:1},studio:{value:1},lamps:{value:1},mirrorPass:{value:0},bend:{value:0}}})
+ shader=new T.ShaderMaterial({defines:{SURFACE:({hide:1,vented:2,satin:3})[base.userData.surface]||0},transparent:base.userData.finish==="glass",side:T.DoubleSide,vertexShader:vs,fragmentShader:fs,uniforms:{atlas:{value:atlas},pigment:{value:new T.Vector3()},category:{value:kind(base.userData.finish)},polish:{value:1},daylight:{value:1},studio:{value:1},lamps:{value:1},mirrorPass:{value:0},bend:{value:0}}})
  shader.forceSinglePass=true;shader.userData=base.userData;materials.set(base,shader)
  }
  o.material=shader
@@ -67,6 +88,7 @@ function hardware(canvas,context,reflection){
  scene.scale.y=mirror?-1:1;gl.render(scene,cam)
  if(mirror){reflection.clearRect(0,0,reflection.canvas.width,reflection.canvas.height);reflection.drawImage(canvas,0,0,reflection.canvas.width,reflection.canvas.height)}
  }
+ render.stats=()=>({calls:gl.info.render.calls,triangles:gl.info.render.triangles,geometries:gl.info.memory.geometries,textures:gl.info.memory.textures,gpu})
  return render
 }
 function fallback(canvas,reflection){
@@ -121,16 +143,18 @@ export function renderer(canvas){
  const context=canvas.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance'})
  const reflection=document.getElementById('trace').getContext('2d')
  const draw=context?hardware(canvas,context,reflection):fallback(canvas,reflection)
- return {gl:!!context,draw(scene,cam,s,high,visible,drive){
+ return {gl:!!context,stats:()=>draw.stats?.()??null,draw(scene,cam,s,high,visible,drive){
  let W=innerWidth,H=innerHeight
  let size=Math.sqrt(4096000/(W*H))
  let scale=context?Math.min(3,Math.max(1,devicePixelRatio,Math.min(size,2)),size*1.3):Math.min(3,(high?1.34:1)*size,high?2.4:1.48)
+ // SR animates every frame: bound its pixel workload, especially on 2K/4K displays.
+ if(s.page==='sr')scale=Math.min(scale,context?1.1:.8,Math.sqrt((s.srPixels||1800000)/(W*H)))
  if(!high&&!context){
  if(drive)scale=Math.min(scale,1.28,size*.78)
  else if(s.fly)scale=Math.min(scale,size*.615)
  }
  let w=Math.round(W*scale),h=Math.round(H*scale)
- cam.updateMatrixWorld();scene.updateMatrixWorld()
+ if(!context){cam.updateMatrixWorld();scene.updateMatrixWorld()}
  if(visible>.001){
  let rw=Math.min(!high&&!context?896:1280,w),rh=Math.round(rw*H/W)
  if(context){if(reflection.canvas.width!==rw||reflection.canvas.height!==rh){reflection.canvas.width=rw;reflection.canvas.height=rh}}

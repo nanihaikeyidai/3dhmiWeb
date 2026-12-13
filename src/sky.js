@@ -12,12 +12,16 @@ export function glow(c,x,y,w,h,color,edge='#fff0'){
 export function project(cam,x,y,z){let p=V(x,y,z).project(cam);return [(p.x+1)*innerWidth*.5,(1-p.y)*innerHeight*.5,p.z]}
 function layer(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
 export function landscape(canvas){
- let ctx=canvas.getContext('2d'),cache='',base,clouds,probeKey='',probe=layer(768,256)
+ let ctx=canvas.getContext('2d'),cache='',base,clouds,probeKey='',probe=layer(768,256),srDrawTime=-Infinity,srKey=''
  return function draw(cam,state,clock,yaw,elev,sr,inside){
- let w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio,1.5)
+ let w=innerWidth,h=innerHeight,d=(sr>0?Math.min(devicePixelRatio,1,Math.sqrt(1000000/(w*h))):Math.min(devicePixelRatio,1.5))
  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.scale(d,d)}
  if(!state.paused||!state.frozen)state.frozen=clock
  if(sr>.84){
+ // The background changes slowly; retain its last frame between updates.
+ let key=[w,h,d,state.angle,state.time,state.weather,state.paused].join('/')
+ if(key===srKey&&clock>=srDrawTime&&clock-srDrawTime<.1)return
+ srKey=key;srDrawTime=clock
  if(state.angle===0)skyline(ctx,w,h,state,state.paused?state.frozen:clock,cam)
  else{
  ctx.fillStyle=grad(ctx,0,h,'#1b3146','#152739','#132131');ctx.fillRect(0,0,w,h)
@@ -28,6 +32,7 @@ export function landscape(canvas){
  }
  }
  return}
+ srKey=''
  if(state.studio&&sr===0){showroom(ctx,w,h,cam,state,yaw,elev,clock,inside);return}
  let time=state.time,night=time===2,day=time===0,wet=state.weather!=='clear',snow=state.weather==='snow'
  let pan=(yaw+.69)*.2,H=h*clamp(.456-(elev-.16)*.5-sr*.14+inside*.023,.14,.54),sun=w*(.766+.29*Math.sin(pan*2.6)),sy=H-h*(night?.197:day?.119:.062)

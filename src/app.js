@@ -13,6 +13,11 @@ const home=-.82,smooth=t=>(t=clamp(t),t*t*(3-2*t)),inside=()=>['ac','inside'].in
 let closeWheel=0,closeLamp=0,compact,topView=0,orbit=0
 let yaw=home,elev= .131,zoom=1,Y=yaw,E=elev,Z=zoom,focus=0,seat=0,pan=0,tilt=0,cab=0,road=0,last=0,dirty=true,quality=false,trunk=0,clock=0
 const dash=ui(s,act),sim=drive(scene,s)
+const performancePanel=document.createElement('div')
+performancePanel.setAttribute('aria-label','性能监测')
+performancePanel.style.cssText='position:fixed;left:8px;top:8px;z-index:9999;padding:7px 9px;border-radius:6px;background:rgba(0,0,0,.75);color:#b8f7d4;font:12px/1.4 monospace;white-space:pre;pointer-events:none;min-width:150px'
+document.body.appendChild(performancePanel)
+let perfStart=0,perfFrames=0,perfElapsed=0,perfMax=0,perfPrevious=0
 function center(){s.detail=0;Y=home;E= .131;Z=1;pan=tilt=0}
 function doorsClose(){s.doors.fill(false);s.trunk=false}
 function act(k){
@@ -150,7 +155,7 @@ function opaque(vehicle){
  vehicle.root.traverse(o=>{if(o.material?.userData?.finish==="glass")o.visible=cab<.63})
 }
 function extras(t){
- let w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio,1.6)
+ let w=innerWidth,h=innerHeight,d=(road>0?Math.min(devicePixelRatio,1,Math.sqrt(1200000/(w*h))):Math.min(devicePixelRatio,1.6))
  if(fx.canvas.width!==Math.round(w*d)||fx.canvas.height!==Math.round(h*d)){fx.canvas.width=Math.round(w*d);fx.canvas.height=Math.round(h*d);fx.scale(d,d)}
  fx.clearRect(0,0,w,h)
  if(road>.95)sim.hud(fx,cam)
@@ -181,17 +186,77 @@ function extras(t){
  }
  }
 }
+let airJets=[], airView=''
 function interiorFX(c,t){
- if(s.page==='ac'&&s.power)for(let side of [-1,1])for(let i=0;i<34;i++){
- c.beginPath();for(let j=0;j<21;j++){
- let u=((i*.132+t*(.105+.042*s.fan))%1)*.74+j*.011
- let [X,Y]=project(cam,-.592+u*.62,.833+.164*Math.sin(u*pi*.76)+.006*Math.sin(u*5+i),side*(.23+(i%17)*.024+.018*Math.cos(u*4+i)))
- c.lineTo(X,Y)
- }c.strokeStyle=s.cool?'#65dcff75':'#ffb57585';c.lineWidth=1.7;c.stroke()
+ if(s.page!=='ac'||!s.power)return
+ const key=[innerWidth,innerHeight,cam.fov,...cam.matrixWorld.elements,s.fan,s.cool].join('/')
+ if(key!==airView){
+  airView=key
+  airJets=[]
+  const color=s.cool?'113,221,255':'255,180,109'
+  for(const z of [-.59,.619]){
+   function point(u,lane){
+    return project(cam,-.465+u*(.25+.022*s.fan),
+     .851+.045*Math.sin(Math.PI*u)-.035*u*u+.012*(1-lane*lane),
+     z*(1-.12*u)+lane*(.034+.074*u))
+   }
+   const head=point(0,0),tail=point(1,0)
+   const fade=c.createLinearGradient(head[0],head[1],tail[0],tail[1])
+   for(const [u,alpha] of [[0,.10],[.08,.53],[.35,.38],[.72,.18],[1,0]])
+    fade.addColorStop(u,'rgba('+color+','+alpha+')')
+   const veil=new Path2D(),threads=[]
+   for(let j=0;j<=24;j++){
+    const [x,y]=point(j/24,-1)
+    if(j===0)veil.moveTo(x,y);else veil.lineTo(x,y)
+   }
+   for(let j=24;j>=0;j--){const [x,y]=point(j/24,1);veil.lineTo(x,y)}
+   veil.closePath()
+   for(let k=0;k<7;k++){
+    const path=new Path2D()
+    for(let j=0;j<=24;j++){
+     const u=j/24,lane=(k-3)/3+.045*Math.sin(4*u+k)*u
+     const [x,y]=point(u,lane)
+     if(j===0)path.moveTo(x,y);else path.lineTo(x,y)
+    }
+    threads.push(path)
+   }
+   airJets.push({veil,threads,fade})
+  }
  }
+ c.save()
+ c.lineCap='round'
+ for(const {veil,threads,fade} of airJets){
+  c.fillStyle=fade;c.globalAlpha=.44;c.fill(veil)
+  c.strokeStyle=fade;c.globalAlpha=.95;c.lineWidth=1.7;c.setLineDash([23,48])
+  threads.forEach((path,i)=>{
+   c.lineDashOffset=-t*(28+12*s.fan)+i*7
+   c.stroke(path)
+  })
+ }
+ c.restore()
 }
 function tick(now,single=false){
  if(!single)requestAnimationFrame(tick)
+ if(!single){
+  if(perfPrevious){let frame=now-perfPrevious;perfFrames++;perfElapsed+=frame;perfMax=Math.max(perfMax,frame)}
+  perfPrevious=now
+  if(!perfStart)perfStart=now
+  if(now-perfStart>=1000){
+   let mem=performance.memory,stats=render.stats(),c=$('#car')
+   let heap=mem?`${(mem.usedJSHeapSize/1048576).toFixed(0)} / ${(mem.jsHeapSizeLimit/1048576).toFixed(0)} MB`:'不可用'
+   performancePanel.textContent=`FPS ${(perfFrames*1000/(perfElapsed||1)).toFixed(1)}  帧 ${(perfElapsed/(perfFrames||1)).toFixed(1)} ms\n最慢帧 ${perfMax.toFixed(1)} ms\n渲染 ${c.width}×${c.height}  ${render.gl?'WebGL2':'CPU'}\n显卡 ${stats?stats.gpu:'软件渲染'}\n绘制 ${stats?stats.calls:'—'}  三角面 ${stats?stats.triangles.toLocaleString():'—'}\nJS 内存 ${heap}`
+   perfStart=now;perfFrames=0;perfElapsed=0;perfMax=0
+  }
+ }
+ const interval=now-last
+ if(!single && sr() && road===1 && !s.paused && interval>0 && interval<300){
+  s.srFrameMs=(s.srFrameMs||20)*.94+interval*.06
+  if(now>(s.srResizeAt||0)){
+   const budget=s.srPixels||1800000
+   s.srPixels=s.srFrameMs>24?Math.max(720000,Math.round(budget*.78)):budget
+   s.srResizeAt=now+1500
+  }
+ }
  let dt=clamp((now-last)/1000,.001,.22)
  if(!dirty&&now-last<30&&!sr()&&quality)return
  last=now;clock+=dt
